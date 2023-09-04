@@ -88,3 +88,14 @@ float multiply_and_divide_by_three(int first, int second) {
 In this particular case the name might seem a bit redundant and that is by 
 design. The reason for this is consistency, it would be ugly to combine 
 functions with the descriptive naming style with another naming convention.
+
+### Naming Conventions
+
+| entity    | convention  |
+|-----------|-------------|
+| files     | snake_case  |
+| functions | snake_case  |
+| types     | PascalCase  |
+| variables | snake_case  |
+| constants | kPascalCase |
+ 
