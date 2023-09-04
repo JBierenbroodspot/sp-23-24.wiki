@@ -27,3 +27,30 @@ int add(int x, int y) {
 The downside to C is that it is, compared to languages such a Python, quite 
 low-level. The upside however is that the code can be written in a resource
 efficient manner.
+
+## Code Review
+
+A personal preference for code conformity are the Google style guides. They are
+available for many languages, give explanation for why certain rules are there
+and I like the aesthetic. The only issue is that there is no Google style guide
+for the C language. There is, however, a style guide for the C++ language. With
+C++ being a superset of C many things are similar and, in theory, most style
+rules should be able to be applied to C as well.
+
+The following rules are taken from the [Google C++ style guide](https://google.github.io/styleguide/cppguide.html):
+
+### The define guard
+
+To prevent the same code being included multiple times a define guard is added.
+They are written in the following format:
+
+```c
+#ifndef <PROJECT>_<PATH>_<FILE>_H_
+#define <PROJECT>_<PATH>_<FILE>_H_
+
+...
+
+#endif // <PROJECT>_<PATH>_<FILE>_H_
+```
+
+These are only added to header (`.h`) files.
