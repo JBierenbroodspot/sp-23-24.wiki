@@ -54,3 +54,20 @@ They are written in the following format:
 ```
 
 These are only added to header (`.h`) files.
+
+### Names and Orders of Includes
+
+The Google style guide gives the following as the recommended order for 
+inclusions:
+
+> 1. dir2/foo2.h.
+> 2. A blank line
+> 3. C system headers (more precisely: headers in angle brackets with the .h extension), e.g., <unistd.h>, <stdlib.h>.
+> 4. A blank line
+> 5. C++ standard library headers (without file extension), e.g., <algorithm>, <cstddef>.
+> 6. A blank line
+> 7. Other libraries' .h files.
+> 8. A blank line
+> 9. Your project's .h files.
+
+Rule 5 will be ignored of course.
