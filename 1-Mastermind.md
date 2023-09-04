@@ -71,3 +71,20 @@ inclusions:
 > 9. Your project's .h files.
 
 Rule 5 will be ignored of course.
+
+### Writing Short Functions
+
+The style guide calls for writing short and focussed functions. I usually add a
+personal constraint to this rule as well. I try to write functions in such a way
+that the name of the function can describe (almost) everything that is going on
+inside. For example:
+
+```c
+float multiply_and_divide_by_three(int first, int second) {
+    return (first * second) / 3;
+}
+```
+
+In this particular case the name might seem a bit redundant and that is by 
+design. The reason for this is consistency, it would be ugly to combine 
+functions with the descriptive naming style with another naming convention.
