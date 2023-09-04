@@ -98,4 +98,21 @@ functions with the descriptive naming style with another naming convention.
 | types     | PascalCase  |
 | variables | snake_case  |
 | constants | kPascalCase |
+
+### Documentation
+
+Functions, types and modules are documented using the following convention:
+
+```c
+/**
+* Short single-sentenced description.
+* 
+* Optional block of description.
+* 
+* Any additional info such as errors, examples of usage hints.
+*/
+int main() {
+    // ...
+}
+```
  
