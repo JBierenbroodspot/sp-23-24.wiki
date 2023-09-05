@@ -261,3 +261,12 @@ Below we'll describe all steps in every phase.
    2. If player did not lose, go to step 3.
 8. Show game state.
 9. End the game.
+
+#### Secret Code Phase
+
+1. Expect an input.
+2. Verify correctness of input.
+   1. If input correct, go to step 3.
+   2. If input incorrect, return error.
+3. Turn input into record.
+4. Return record.
