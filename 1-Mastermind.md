@@ -146,7 +146,7 @@ struct Feedback {
 struct Board {
     Code secret_code;
     Code[10] guesses;
-    Feedback feedback;
+    Feedback[10] feedback;
 };
 ```
 
@@ -192,4 +192,24 @@ enums we can do the following:
 ```c
 typedef unsigned char Color;
 typedef unsigned char FeedbackState;
+```
+
+The `Board` struct contains two arrays of `Code`s and `Feedback`s. We could join
+these two using a `struct`. This way we can associate the two more clearly with
+each other.
+
+```c
+struct Guess {
+    Code code;
+    Feedback feedback;
+};
+```
+
+`Board` can be modified accordingly:
+
+```c
+struct Board {
+    Code secret_code;
+    Guess[10] guesses;
+};
 ```
