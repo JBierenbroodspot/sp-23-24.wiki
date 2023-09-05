@@ -213,3 +213,42 @@ struct Board {
     Guess[10] guesses;
 };
 ```
+
+### Breaking up the Game
+
+The game consists of the following steps:
+
+1. A secret code is chosen.
+2. A first guess is made.
+3. The first feedback is given.
+4. A second guess is made.
+5. The second feedback is given.
+6. ...
+7. A tenth guess is made.
+8. A tenth feedback is given.
+9. The game is lost/won.
+
+We can deduce four main phases from this:
+
+1. Secret code phase.
+2. Guess phase.
+3. Feedback phase.
+
+We can also define an additional phase which is responsible for setting up an 
+environment in which the four phases can run (so technically not part of the
+game). We'll call this the start/main phase.
+
+Below we'll describe all steps in every phase.
+
+#### Main Phase
+
+1. Start secret code phase.
+2. Start guess phase.
+3. Start feedback phase.
+4. Check if player won.
+   1. If player won go to step 6.
+   2. If player did not win go to step 5.
+5. Check if player lost.
+   1. If player lost go to step 6.
+   2. If player did not lose go to step 2.
+6. End the game.
