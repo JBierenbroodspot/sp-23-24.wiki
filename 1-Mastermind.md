@@ -234,9 +234,11 @@ We can deduce four main phases from this:
 2. Guess phase.
 3. Feedback phase.
 
-We can also define an additional phase which is responsible for setting up an 
-environment in which the four phases can run (so technically not part of the
-game). We'll call this the start/main phase.
+We can also define a main phase. This phase only serves as an interface between
+the user and the three game phases. The main phase will handle input/output,
+keep state and start the right phases at the right moments with the right data.
+This also means that the three game phases will remain fully stateless. This way
+there's no unexpected behaviour from the shared state being modified elsewhere.
 
 Below we'll describe all steps in every phase.
 
