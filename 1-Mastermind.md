@@ -242,13 +242,20 @@ Below we'll describe all steps in every phase.
 
 #### Main Phase
 
-1. Start secret code phase.
-2. Start guess phase.
-3. Start feedback phase.
-4. Check if player won.
-   1. If player won go to step 6.
-   2. If player did not win go to step 5.
-5. Check if player lost.
-   1. If player lost go to step 6.
-   2. If player did not lose go to step 2.
-6. End the game.
+1. Expect a secret code.
+2. Get result from secret code phase.
+   1. If input correct, notify, store result and go to step 3.
+   2. If input incorrect, notify and go to step 1.
+3. Expect a guess.
+4. Get result from guess phase.
+   1. If input correct, store result and go to step 5.
+   2. If input incorrect, notify and go to step 3.
+5. Get feedback from feedback phase then show and store it.
+6. Check if player won.
+   1. If player won, update game state and go to step 8.
+   2. If player did not win, go to step 7.
+7. Check if player lost.
+   1. If player lost, update game state and go to step 8.
+   2. If player did not lose, go to step 3.
+8. Show game state.
+9. End the game.
