@@ -92,7 +92,7 @@ functions with the descriptive naming style with another naming convention.
 ### Naming Conventions
 
 | entity    | convention  |
-|-----------|-------------|
+| --------- | ----------- |
 | files     | snake_case  |
 | functions | snake_case  |
 | types     | PascalCase  |
@@ -120,98 +120,121 @@ int main() {
 
 ### Data Structures
 
-To keep track of data in procedural programming we use records. We are going to
-use these to keep track of the state of the game. The main state of the game is
-the game board of course. This board consists of 10 rows and 4 columns. Next to
-each row there's 4 additional places where the correctness of the code is 
-indicated. This can be split into the following records:
+For a game of Mastermind we want to keep track of two main datatypes. One is an
+array of elements representing a code and the other is an array of elements
+representing the feedback of a code respective to the hidden secret code. If we
+want the user to be able to choose the length of the code then both of these 
+arrays are going to be of variable length. Now variable length arrays (VLA)
+appear to be a touchy subject among C developers.
 
-1. Code record: Contains 4 colours.
-2. Feedback record: Contains the states correct position, correct color, and \
-   nothing.
-3. Board record: Contains up to 10 pairs of Code and Feedback records, as well 
-   as a secret code.
+VLA's are a very powerful and useful concept but it has some constraints. If we
+want to define a variable type then this can only be done inside a block scope
+meaning that we'd have to redefine the type in every new scope, requiring us to
+pass the size of the array together with the array itself. We can define an 
+incomplete type in the file scope which would mean that with 
+`typedef int Code[]` we can only say that it is, in fact, an array but says 
+nothing about its size, it is also not possible to store multiple of these types
+in a `struct`.
 
-In C this could be defined as:
+We can imagine there being three ways to approach this problem. Firstly we could
+ignore any kind of type aliasing and define types by how they are used rather 
+than how they are defined. Meaning that if a code is going to be just an array
+of 4 integers and the feedback is also just going to be an array of 4 integers
+then there's no way to distinct between them. A function written for the code 
+will work on feedback and vice versa. This is essentially the case when the 
+types are aliased as well but in that case the developer can see that a type is
+being cast to another.
 
-```c
-struct Code {
-    Colour[4] colours;
-};
+Another possibility is alias the types as a single element, e.g. 
+`typedef int Code` instead of `typedef int Code[]` and specify the size of the
+array every time the array is used. This resolves the ambiguity problem although
+technically it is semantically incorrect as `foo` in 
+`typedef int Code; Code foo[4];` translates to "A pointer to an array of 4 
+Codes". Of course we could also pretend variable length arrays do not exist and 
+define everything as a pointer, which works perfectly fine but might make the 
+code hard to read. 
 
-struct Feedback {
-    FeedbackState[4] states;
-};
+Before we can decide how to approach this issue it is important to know where we
+want the program to live, do we want it to live entirely on the stack or do we
+want it to live entirely on the heap, a hybrid approach perhaps? In theory this
+question is quite easy to answer, mostly. Since we do not know the size of the 
+datatypes during compile time we most likely will declare most of the defined
+datatypes on the heap. One of the biggest disadvantages using the heap over the
+stack that is often mentioned is that heap memory is slower to allocate but this
+could theoretically mostly be evaded if we simply take advantage of the 
+predictable size of the game. Imagine if we used a constant size of 4 code width
+by 10 guesses then we could easily calculate the entire memory size of the game
+using the following formula: $y = 11(x * c) + 10(x * f)$ where $x=4$ and $c$ and 
+$f$ are the size of a single code and feedback element respectively. This means 
+that as soon as $x$ is known it is possible to allocate all the memory required
+during the entire duration of the game at once.
 
-struct Board {
-    Code secret_code;
-    Code[10] guesses;
-    Feedback[10] feedback;
-};
+The approach to the code and feedback type definitions that works best with this
+solution is by defining the type as a single instance of the type it aliases. 
+For code this would look like:
+
+```C
+typedef unsigned int Code;
 ```
 
-Above we mentioned two undefined types: `Colour` and `FeedbackState`. A possible
-implementation could be the following:
+The reason why this works best is because this way we can make use of 
+*variably modified types*:
 
-```c
-enum Colour {
-    RED = 0,
-    BLUE = 1,
-    ORANGE = 2,
-    ...
-};
-
-enum FeedbackState {
-    NULL = 0,
-    CORRECT_COLOUR = 1,
-    CORRECT_POSITION = 2
-};
+```C
+void some_function(int size, Code bar[size]);
 ```
 
-Now this looks like proper coding practice, the only issue is that enums hold 
-`int` values [insert source] which are 16 bits. Space is being reserved for 
-65.535 unique values. This is, of course, a minute detail and in modern 
-computers barely noticeable but consider the following points:
+Now it is thoroughly clear that `bar` is an array of `size` amount of `Code`
+values. `unsigned int` as the type for `Code` is more than fine because it is 
+irrelevant to give any deeper meaning to the values, the only thing that matters
+is that the following statement is true: 
+$\forall x \in C ((x = x) \rightarrow (\forall y \in (C - x) (y \neq x)))$. For
+the feedback it is probably useful to give some sort of meaning to different
+values. For this we could use an enum:
 
- * Considering the front-end and back-end should be separated as is common
-   practice in software development. The C code would serve as the back-end in
-   which case we could ask: To whom concerns the actual name of the colour? How
-   each colour is displayed is up to the front-end, your enum might be called
-   `RED` but the front-end will receive a 0 which it might interpret as blue.
-   This could lead to confusion. 
- * Someone might want to be able to play Mastermind on their fridge. Fridges
-   do not possess over the huge amount of memory that conventional computers
-   have. The memory usage could be limited by using a `char` type rather than
-   an enum.
-
-For the scope of this project the bit-size of the colour types is negligible.
-Using enums is probably the cleanest and most verbose way to implement this but
-the back-end really shouldn't have to bother naming colours. Instead of using
-enums we can do the following:
-
-```c
-typedef unsigned char Color;
-typedef unsigned char FeedbackState;
+```C
+typedef enum Feedback {
+    WRONG = 0,
+    ALMOST,
+    CORRECT
+} Feedback;
 ```
 
-The `Board` struct contains two arrays of `Code`s and `Feedback`s. We could join
-these two using a `struct`. This way we can associate the two more clearly with
-each other.
+After which it can be used the same way as `Code` when it comes down to passing
+arrays to functions. We have now defined the core datatypes and how they are 
+going to be implemented, every following datatype will be a composite type 
+containing these types. This means that those types can only be declared in a 
+scope where the width of the game is known, we'll call these the storage types
+as moving even the type around anywhere that is not its declared scope is 
+hassle. The only purpose of these storage types is to give a name to specific
+structures to make development and explaining what's going on easier.
 
-```c
-struct Guess {
-    Code code;
-    Feedback feedback;
-};
+The first storage type is the one we are going to use to keep track of every 
+round. It simply contains a single `Code` and a single `Feedback`. We can also
+define the following constraint: A `Round` exists if there's a `Code` to 
+populate it's `guess` slot, the feedback will follow but is not immediately 
+guaranteed. That means it should be possible to assume that there is a guess 
+present but feedback should be checked for existence. The `struct` `Round` could
+look like this:
+
+```C
+typedef struct Round {
+    Code guess[width];
+    Feedback feedback[width];
+} Round;
 ```
 
-`Board` can be modified accordingly:
+Finally we can define the storage type that essentially stores the entire game
+from start to finish. We'll call this type the `GameState`. For this type we'll
+need another external variable, because of this we are going to refer to the 
+amount of elements in the `Code` and `Feedback` arrays as the game width and the
+amount of rounds that can be played before the game is over as the game length:
 
-```c
-struct Board {
-    Code secret_code;
-    Guess[10] guesses;
-};
+```C
+typedef struct GameState {
+    Code secret_code[width];
+    Round game_rounds[length];
+} GameState;
 ```
 
 ### Breaking up the Game
