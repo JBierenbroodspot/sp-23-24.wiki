@@ -367,3 +367,69 @@ void int_to_code(size_t size,
                  const int source[restrict size], 
                  Code dest[restrict size]);
 ```
+
+##### Post Implementation
+
+After implementation a couple of changes have been made. The resulting 
+definitions are:
+
+```c
+bool init_secret_code(size_t game_width,
+                      unsigned max_value,
+                      bool duplicates_allowed,
+                      int input_arr[game_width],
+                      Code code_record[restrict game_width]);
+
+void store_code(size_t size,
+                const Code source[restrict size],
+                Code dest[restrict size]);
+
+bool int_is_code(size_t size,
+                 unsigned max_code,
+                 bool duplicates,
+                 const int input[restrict size]);
+
+void int_to_code(size_t size,
+                 int source[size],
+                 Code dest[size]);
+```
+
+The major difference is that `has_duplicates` has been integrated into 
+`int_is_code`. This is because the function should be able to work the same on
+all arithmetic types but with the way C works we'd have to redefine the same
+function for each type. Since the body of the function was not that big to begin
+with it was decided to just leave it as is.
+
+A couple of `restrict` and `const` keywords have been removed. To explain this 
+we have to consider the following: `Code` is just an alias for the type 
+`unsigned int`. In `init_secret_code` an array of `int` is being converted to an
+array of `Code` but before that is done `int` is being checked whether it is 
+possible to convert it into `Code`. This should all be well but it is actually
+not directly possible to cast an array to a different type. Since all arrays 
+used are dynamic and we did not want to allocate heap memory for a temporary
+variable we have decided to trick the compiler to be able to convert `int[]` 
+into `Code[]`. We do this by creating a union of a pointer to `int` and a 
+pointer to `Code`. In the function we assign the input array of `int` to the
+`int` part of the union. So now the pointer to `int` part of the union is an
+alias for the input array. 
+
+The way a union works is that it can contain one of the types defined within but
+only one at the time and union types are as large as their largest type. So if 
+we were to assign an array of integers to that union and say 'no actually the
+code part is defined', then if we were to access the union through the `Code` 
+the compiler will read the values as `Code`. If we next read the input array 
+then the compiler will read the values as `int` but as we said earlier: The 
+union contains an alias to the input array. This means that even though both 
+arrays have a different data type, they live on the exact same address in 
+memory.
+
+Is this a bad idea? Most likely. The functions being used have had their
+signatures being changed to be able to accommodate the operations, mainly by
+remove `restrict` and `const` keywords, although this does not have much impact
+on the rest of the program. The biggest problem is that we are blindly casting
+an array from one type to another just so that they can occupy the same space in
+memory. We are only doing this because we know that right before the dangerous
+function `int_to_code` is being called the values of the array of `int` have 
+been verified to fit the constraints of `Code` so we know for sure the 
+conversion will succeed. This does not mean that no problem might arise. This
+approach does not feel safe but was added because it was cool to figure out.
