@@ -91,13 +91,13 @@ functions with the descriptive naming style with another naming convention.
 
 ### Naming Conventions
 
-| entity    | convention  |
-| --------- | ----------- |
-| files     | snake_case  |
-| functions | snake_case  |
-| types     | PascalCase  |
-| variables | snake_case  |
-| constants | kPascalCase |
+| entity    | convention |
+| --------- | ---------- |
+| files     | snake_case |
+| functions | snake_case |
+| types     | PascalCase |
+| variables | snake_case |
+| constants | snake_case |
 
 ### Documentation
 
@@ -239,31 +239,42 @@ typedef struct GameState {
 
 ### Breaking up the Game
 
-The game consists of the following steps:
+The game will be designed in a way where the game exists out of multiple phases.
+Each phase will exist out of a sequence of procedures according to the following
+principle: Obtain data > verify data > store data. Data will usually be obtained
+through some kind of user interface but can also be created by some sort of 
+algorithm native to the program. Obtained data and data that is being verified
+live on the stack whereas stored data lives on the heap. This is to make sure 
+the game state is not polluted with incomplete or corrupted data. This means 
+the obtain and store actions should both be in the same scope as the data that 
+is being processed. To accommodate this most functions will be written in a way
+where the result is written to a predefined buffer. 
 
-1. A secret code is chosen.
-2. A first guess is made.
-3. The first feedback is given.
-4. A second guess is made.
-5. The second feedback is given.
-6. ...
-7. A tenth guess is made.
-8. A tenth feedback is given.
-9. The game is lost/won.
+A typical game of Mastermind roughly consists of the following steps:
 
-We can deduce four main phases from this:
+1. Game starts.
+2. A secret code is chosen.
+3. A first guess is made.
+4. The first feedback is given.
+5. A second guess is made.
+6. The second feedback is given.
+7. ...
+8. A tenth guess is made.
+9. A tenth feedback is given.
+10. The game is lost/won.
+11. The game ends.
+
+We can deduce three main phases from this:
 
 1. Secret code phase.
 2. Guess phase.
 3. Feedback phase.
 
-We can also define a main phase. This phase only serves as an interface between
-the user and the three game phases. The main phase will handle input/output,
-keep state and start the right phases at the right moments with the right data.
-This also means that the three game phases will remain fully stateless. This way
-there's no unexpected behaviour from the shared state being modified elsewhere.
-
-Below we'll describe all steps in every phase.
+The board of a physical copy of Mastermind can typically not be configured but
+ours can. To facilitate this we'll also add another phase: setup. In this phase
+the game is configured and initialized to be ready to play. Lastly, we can add
+a teardown phase to match the setup phase. This phase clears allocated heap 
+memory among other tasks.
 
 #### Main Phase
 
@@ -287,9 +298,72 @@ Below we'll describe all steps in every phase.
 
 #### Secret Code Phase
 
-1. Expect an input.
-2. Verify correctness of input.
-   1. If input correct, go to step 3.
-   2. If input incorrect, return error.
-3. Turn input into record.
-4. Return record.
+For this phase we need to know the following 3 variables: the game width, the 
+max value of `Code` and whether duplicate values are allowed. We will also need 
+some kind of input that can be processed into a secret code. To do this in an
+implementation independent way we will say that the obtain function is a that 
+takes any number of input variables and spits out an array of integers. This 
+moves the responsibility of cleaning and interacting with IO to whatever 
+interface is desired. Additionally we will need to supply a pointer to the heap
+location where the array will end up once processed.
+
+1. Core implementation:
+   1. Obtain game width, max value, duplicates allowed, array of unsigned 
+      integers and a pointer to an array of Code of the same size.
+   2. Verify input is correct (Goto 2.1):
+      1. If false, goto 1.5.
+   3. Turn input into record (Goto 3.1).
+   4. Store record (Goto 4.1).
+   5. Return status code.
+2. Verify input:
+   1. Obtain game width, max value, duplicates allowed and array of integers.
+   2. Check if all values are above 0 and below max value:
+      1. If not return false.
+    3. Check if duplicates allowed.
+       2. If false, check has duplicates (goto 5.1):
+          1. If true, return false.
+    4. return true.
+3. Turn input into record:
+    1. Obtain game width, an array with verified unsigned integers and an empty 
+       Code array of the same length.
+    2. For each index in the length of both arrays:
+       1. Cast unsigned integer at index to Code.
+       2. Put converted Code at index of Code array.
+4. Store record:
+    1. Obtain game width, pointer to Code array in heap and a pointer to the 
+       converted array in stack.
+    2. Copy converted array into heap array.
+5. Check for duplicates:
+   1. Obtain game width and an array of integers.
+   2. For each index i in the range 0 to game width - 1:
+      1. For each index j in the range of i + 1 to game width:
+         1. Check if array at index i is the same at index j:
+            1. If true return true.
+   3. Return true.
+
+Using these steps we can define the following functions:
+
+```C
+/** game.h */
+bool init_secret_code(size_t game_width, 
+                      unsigned max_value, 
+                      bool duplicates_allowed, 
+                      const int input_arr[restrict game_width], 
+                      Code secret_code[restrict game_width]);
+
+void store_code(size_t size, 
+                const Code source[restrict size], 
+                Code dest[restrict size]);
+
+bool has_duplicates(size_t size, const void arr[restrict size]);
+
+/** _code.h */
+bool int_is_code(size_t size, 
+                 unsigned max_code, 
+                 bool duplicates, 
+                 const int input[restrict size]);
+
+void int_to_code(size_t size, 
+                 const int source[restrict size], 
+                 Code dest[restrict size]);
+```
