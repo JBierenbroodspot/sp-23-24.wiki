@@ -303,6 +303,61 @@ long as it matches the required signature, any desired function can be used.
 This means that this abstraction layer can be used independent of implementation
 with minimal change to the code.
 
+##### Communication Between Layers
+
+It is important to think about how different layers are going to communicate. We
+want the more secure-ish back-end to verify the inputs based on the rules but
+the middle layer has to somehow be able to communicate this back. This can be
+possible be solved through the natural flow of things, for example: If a user
+interface has a `enter_settings()` function then it could be logically deduced
+that if this function is being called twice in a row then there must have been
+spmething wrong with the inputs. The downside is that there's only implicit
+communication between the fron-end and back-end, meaning that if the function
+that is logically next in the sequence of functions to be called then it can be
+assumed that nothing went wrong. Although this might work, it is too reliant on
+trust. The front-end has to trust that the back-end is flawless because if it is
+not then there will be no way to communicate this back, resulting in a broken or
+corrupted game.
+
+Another solution could be some kind of communication object. The front-end
+queries the user for the required input, this will be passed to the back-end
+which will verify the input and once a result is present a status code will be
+passed onto the front-end. These status codes could be as simple as `INPUT_OK`
+or `CODE_INVALID` as it is the fron-end's job to interpret these. This means
+that these functions need an additional parameter to accomodate these status
+codes. Using this solution the flow of the program would looks like the
+following:
+
+1. A front-end function is being called, the abstraction layer inserts whatever
+information is required along with status code `NO_STATUS` or something like a
+pointer to void (in c++ called a `nullptr`).
+2. The front-end reads the status code and knowns nothing has gone wrong, a
+normal message asking for a code appears to the user.
+3. The user submits their input, the front-end has to do no/limited verifying
+and sends it to the back-end (by simply returning the result).
+4. An error has been found in the input and the creating of the code has been
+aborted, the status code `CODE_INVALID` is returned and cached.
+5. The abstraction layer get's a no-go and repeats the last function call the
+exact same way it has done before but this time the status code contains an
+error rather than a `NO_STAUS`.
+6. The front-end reads a `CODE_INVALID` status and displays a message
+accordingly.
+
+The following enum would be required:
+
+```c
+typedef enum StatusCode {
+   NO_STATUS = 0,
+   CODE_INVALID,
+   CRITICAL_FAILURE,
+   ALLOCATION_ERROR,
+   ...
+} StatusCode;
+```
+
+These codes can be added easily although it would not be advisable to remove or
+aloter codes once they have been used.
+
 #### Main Phase
 
 1. Expect a secret code.
