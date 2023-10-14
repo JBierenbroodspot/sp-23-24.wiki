@@ -2,7 +2,7 @@
 
 ## Language
 
-Python is the programming language I am most comfortable with, evidently it is 
+Python is the programming language I am most comfortable with, evidently it is
 also the recommended language to use. However, with Python being the language I
 use most often it has become rather dull to me. That is why I'd like to use a
 different language. The language I have chosen is the C programming language.
@@ -24,7 +24,7 @@ int add(int x, int y) {
 }
 ```
 
-The downside to C is that it is, compared to languages such a Python, quite 
+The downside to C is that it is, compared to languages such a Python, quite
 low-level. The upside however is that the code can be written in a resource
 efficient manner.
 
@@ -57,14 +57,14 @@ These are only added to header (`.h`) files.
 
 ### Names and Orders of Includes
 
-The Google style guide gives the following as the recommended order for 
+The Google style guide gives the following as the recommended order for
 inclusions:
 
 > 1. dir2/foo2.h.
 > 2. A blank line
 > 3. C system headers (more precisely: headers in angle brackets with the .h extension), e.g., <unistd.h>, <stdlib.h>.
 > 4. A blank line
-> 5. C++ standard library headers (without file extension), e.g., <algorithm>, <cstddef>.
+> 5. C++ standard library headers (without file extension), e.g., `<algorithm>`, `<cstddef>`Add.
 > 6. A blank line
 > 7. Other libraries' .h files.
 > 8. A blank line
@@ -85,8 +85,8 @@ float multiply_and_divide_by_three(int first, int second) {
 }
 ```
 
-In this particular case the name might seem a bit redundant and that is by 
-design. The reason for this is consistency, it would be ugly to combine 
+In this particular case the name might seem a bit redundant and that is by
+design. The reason for this is consistency, it would be ugly to combine
 functions with the descriptive naming style with another naming convention.
 
 ### Naming Conventions
@@ -123,61 +123,61 @@ int main() {
 For a game of Mastermind we want to keep track of two main datatypes. One is an
 array of elements representing a code and the other is an array of elements
 representing the feedback of a code respective to the hidden secret code. If we
-want the user to be able to choose the length of the code then both of these 
+want the user to be able to choose the length of the code then both of these
 arrays are going to be of variable length. Now variable length arrays (VLA)
 appear to be a touchy subject among C developers.
 
 VLA's are a very powerful and useful concept but it has some constraints. If we
 want to define a variable type then this can only be done inside a block scope
 meaning that we'd have to redefine the type in every new scope, requiring us to
-pass the size of the array together with the array itself. We can define an 
-incomplete type in the file scope which would mean that with 
-`typedef int Code[]` we can only say that it is, in fact, an array but says 
+pass the size of the array together with the array itself. We can define an
+incomplete type in the file scope which would mean that with
+`typedef int Code[]` we can only say that it is, in fact, an array but says
 nothing about its size, it is also not possible to store multiple of these types
 in a `struct`.
 
 We can imagine there being three ways to approach this problem. Firstly we could
-ignore any kind of type aliasing and define types by how they are used rather 
+ignore any kind of type aliasing and define types by how they are used rather
 than how they are defined. Meaning that if a code is going to be just an array
 of 4 integers and the feedback is also just going to be an array of 4 integers
-then there's no way to distinct between them. A function written for the code 
-will work on feedback and vice versa. This is essentially the case when the 
+then there's no way to distinct between them. A function written for the code
+will work on feedback and vice versa. This is essentially the case when the
 types are aliased as well but in that case the developer can see that a type is
 being cast to another.
 
-Another possibility is alias the types as a single element, e.g. 
+Another possibility is alias the types as a single element, e.g.
 `typedef int Code` instead of `typedef int Code[]` and specify the size of the
 array every time the array is used. This resolves the ambiguity problem although
-technically it is semantically incorrect as `foo` in 
-`typedef int Code; Code foo[4];` translates to "A pointer to an array of 4 
-Codes". Of course we could also pretend variable length arrays do not exist and 
-define everything as a pointer, which works perfectly fine but might make the 
-code hard to read. 
+technically it is semantically incorrect as `foo` in
+`typedef int Code; Code foo[4];` translates to "A pointer to an array of 4
+Codes". Of course we could also pretend variable length arrays do not exist and
+define everything as a pointer, which works perfectly fine but might make the
+code hard to read.
 
 Before we can decide how to approach this issue it is important to know where we
 want the program to live, do we want it to live entirely on the stack or do we
 want it to live entirely on the heap, a hybrid approach perhaps? In theory this
-question is quite easy to answer, mostly. Since we do not know the size of the 
+question is quite easy to answer, mostly. Since we do not know the size of the
 datatypes during compile time we most likely will declare most of the defined
 datatypes on the heap. One of the biggest disadvantages using the heap over the
 stack that is often mentioned is that heap memory is slower to allocate but this
-could theoretically mostly be evaded if we simply take advantage of the 
+could theoretically mostly be evaded if we simply take advantage of the
 predictable size of the game. Imagine if we used a constant size of 4 code width
 by 10 guesses then we could easily calculate the entire memory size of the game
-using the following formula: $y = 11(x * c) + 10(x * f)$ where $x=4$ and $c$ and 
-$f$ are the size of a single code and feedback element respectively. This means 
+using the following formula: $y = 11(x * c) + 10(x * f)$ where $x=4$ and $c$ and
+$f$ are the size of a single code and feedback element respectively. This means
 that as soon as $x$ is known it is possible to allocate all the memory required
 during the entire duration of the game at once.
 
 The approach to the code and feedback type definitions that works best with this
-solution is by defining the type as a single instance of the type it aliases. 
+solution is by defining the type as a single instance of the type it aliases.
 For code this would look like:
 
 ```C
 typedef unsigned int Code;
 ```
 
-The reason why this works best is because this way we can make use of 
+The reason why this works best is because this way we can make use of
 *variably modified types*:
 
 ```C
@@ -185,9 +185,9 @@ void some_function(int size, Code bar[size]);
 ```
 
 Now it is thoroughly clear that `bar` is an array of `size` amount of `Code`
-values. `unsigned int` as the type for `Code` is more than fine because it is 
+values. `unsigned int` as the type for `Code` is more than fine because it is
 irrelevant to give any deeper meaning to the values, the only thing that matters
-is that the following statement is true: 
+is that the following statement is true:
 $\forall x \in C ((x = x) \rightarrow (\forall y \in (C - x) (y \neq x)))$. For
 the feedback it is probably useful to give some sort of meaning to different
 values. For this we could use an enum:
@@ -201,19 +201,19 @@ typedef enum Feedback {
 ```
 
 After which it can be used the same way as `Code` when it comes down to passing
-arrays to functions. We have now defined the core datatypes and how they are 
-going to be implemented, every following datatype will be a composite type 
-containing these types. This means that those types can only be declared in a 
+arrays to functions. We have now defined the core datatypes and how they are
+going to be implemented, every following datatype will be a composite type
+containing these types. This means that those types can only be declared in a
 scope where the width of the game is known, we'll call these the storage types
-as moving even the type around anywhere that is not its declared scope is 
+as moving even the type around anywhere that is not its declared scope is
 hassle. The only purpose of these storage types is to give a name to specific
 structures to make development and explaining what's going on easier.
 
-The first storage type is the one we are going to use to keep track of every 
+The first storage type is the one we are going to use to keep track of every
 round. It simply contains a single `Code` and a single `Feedback`. We can also
-define the following constraint: A `Round` exists if there's a `Code` to 
-populate it's `guess` slot, the feedback will follow but is not immediately 
-guaranteed. That means it should be possible to assume that there is a guess 
+define the following constraint: A `Round` exists if there's a `Code` to
+populate it's `guess` slot, the feedback will follow but is not immediately
+guaranteed. That means it should be possible to assume that there is a guess
 present but feedback should be checked for existence. The `struct` `Round` could
 look like this:
 
@@ -226,7 +226,7 @@ typedef struct Round {
 
 Finally we can define the storage type that essentially stores the entire game
 from start to finish. We'll call this type the `GameState`. For this type we'll
-need another external variable, because of this we are going to refer to the 
+need another external variable, because of this we are going to refer to the
 amount of elements in the `Code` and `Feedback` arrays as the game width and the
 amount of rounds that can be played before the game is over as the game length:
 
@@ -242,13 +242,13 @@ typedef struct GameState {
 The game will be designed in a way where the game exists out of multiple phases.
 Each phase will exist out of a sequence of procedures according to the following
 principle: Obtain data > verify data > store data. Data will usually be obtained
-through some kind of user interface but can also be created by some sort of 
+through some kind of user interface but can also be created by some sort of
 algorithm native to the program. Obtained data and data that is being verified
-live on the stack whereas stored data lives on the heap. This is to make sure 
-the game state is not polluted with incomplete or corrupted data. This means 
-the obtain and store actions should both be in the same scope as the data that 
+live on the stack whereas stored data lives on the heap. This is to make sure
+the game state is not polluted with incomplete or corrupted data. This means
+the obtain and store actions should both be in the same scope as the data that
 is being processed. To accommodate this most functions will be written in a way
-where the result is written to a predefined buffer. 
+where the result is written to a predefined buffer.
 
 A typical game of Mastermind roughly consists of the following steps:
 
@@ -273,16 +273,16 @@ We can deduce three main phases from this:
 The board of a physical copy of Mastermind can typically not be configured but
 ours can. To facilitate this we'll also add another phase: setup. In this phase
 the game is configured and initialized to be ready to play. Lastly, we can add
-a teardown phase to match the setup phase. This phase clears allocated heap 
+a teardown phase to match the setup phase. This phase clears allocated heap
 memory among other tasks.
 
 #### Abstraction Layer
 
-The phases mentioned before will provide all the building blocks required to 
-complete a game of Mastermind and can be used by any external service in any 
-order to play the game. We will add an additional layer that will act as an 
-interface to the different components will be implementing, these components 
-are: the game, the database and the frontend (Note: we do not have an actual 
+The phases mentioned before will provide all the building blocks required to
+complete a game of Mastermind and can be used by any external service in any
+order to play the game. We will add an additional layer that will act as an
+interface to the different components will be implementing, these components
+are: the game, the database and the frontend (Note: we do not have an actual
 database just memory). This layer will perform the following steps:
 
 1. Call one or multiple setup functions.
@@ -297,7 +297,7 @@ database just memory). This layer will perform the following steps:
 
 Steps 5 through 8 are repeated until a win or lose condition has been met.
 
-These steps very specifically mentions a-specific functions. This is 
+These steps very specifically mentions a-specific functions. This is
 because in C it is possible to pass pointers to functions which means that, as
 long as it matches the required signature, any desired function can be used.
 This means that this abstraction layer can be used independent of implementation
@@ -325,17 +325,17 @@ with minimal change to the code.
 
 #### Secret Code Phase
 
-For this phase we need to know the following 3 variables: the game width, the 
-max value of `Code` and whether duplicate values are allowed. We will also need 
+For this phase we need to know the following 3 variables: the game width, the
+max value of `Code` and whether duplicate values are allowed. We will also need
 some kind of input that can be processed into a secret code. To do this in an
-implementation independent way we will say that the obtain function is a that 
-takes any number of input variables and spits out an array of integers. This 
-moves the responsibility of cleaning and interacting with IO to whatever 
+implementation independent way we will say that the obtain function is a that
+takes any number of input variables and spits out an array of integers. This
+moves the responsibility of cleaning and interacting with IO to whatever
 interface is desired. Additionally we will need to supply a pointer to the heap
 location where the array will end up once processed.
 
 1. Core implementation:
-   1. Obtain game width, max value, duplicates allowed, array of unsigned 
+   1. Obtain game width, max value, duplicates allowed, array of unsigned
       integers and a pointer to an array of Code of the same size.
    2. Verify input is correct (Goto 2.1):
       1. If false, goto 1.5.
@@ -346,18 +346,18 @@ location where the array will end up once processed.
    1. Obtain game width, max value, duplicates allowed and array of integers.
    2. Check if all values are above 0 and below max value:
       1. If not return false.
-    3. Check if duplicates allowed.
+   3. Check if duplicates allowed.
        2. If false, check has duplicates (goto 5.1):
           1. If true, return false.
-    4. return true.
+   4. return true.
 3. Turn input into record:
-    1. Obtain game width, an array with verified unsigned integers and an empty 
+    1. Obtain game width, an array with verified unsigned integers and an empty
        Code array of the same length.
     2. For each index in the length of both arrays:
        1. Cast unsigned integer at index to Code.
        2. Put converted Code at index of Code array.
 4. Store record:
-    1. Obtain game width, pointer to Code array in heap and a pointer to the 
+    1. Obtain game width, pointer to Code array in heap and a pointer to the
        converted array in stack.
     2. Copy converted array into heap array.
 5. Check for duplicates:
