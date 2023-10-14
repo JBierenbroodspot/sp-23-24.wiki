@@ -276,6 +276,33 @@ the game is configured and initialized to be ready to play. Lastly, we can add
 a teardown phase to match the setup phase. This phase clears allocated heap 
 memory among other tasks.
 
+#### Abstraction Layer
+
+The phases mentioned before will provide all the building blocks required to 
+complete a game of Mastermind and can be used by any external service in any 
+order to play the game. We will add an additional layer that will act as an 
+interface to the different components will be implementing, these components 
+are: the game, the database and the frontend (Note: we do not have an actual 
+database just memory). This layer will perform the following steps:
+
+1. Call one or multiple setup functions.
+2. Use the results from the previous step to allocate heap memory.
+3. Call a function to obtain a secret code.
+4. Store the secret code into memory.
+5. Call a function to obtain a guess on the code.
+6. Store the guess code into memory.
+7. Obtain and store feedback into memory.
+8. Check if win/lose conditions have been met.
+9. Call one or multiple teardown functions.
+
+Steps 5 through 8 are repeated until a win or lose condition has been met.
+
+These steps very specifically mentions a-specific functions. This is 
+because in C it is possible to pass pointers to functions which means that, as
+long as it matches the required signature, any desired function can be used.
+This means that this abstraction layer can be used independent of implementation
+with minimal change to the code.
+
 #### Main Phase
 
 1. Expect a secret code.
