@@ -118,6 +118,32 @@ int main() {
 
 ## Programming Mastermind
 
+### Architecture
+
+Before we think of what is required to implement the game it is important to
+decide what architecture this implementation is going to be based on, to ensure
+coherent documentation that does not use multiple names to refer to the same
+concept (which may still happen as proof-reading is not a given).
+
+The idea of the design is that it will revolve around a single state object,
+this state object is a piece of data which contains everything that is required
+to know for the program to do whatever it is supposed to do. If, for example,
+this state is stored in a physical location and transported to another system
+running the same program with no prior knowledge of how this specific state was
+conceived, then the actions the program takes based on the state are exactly the
+same as the actions the original program would have taken at the point in time
+which the state object was taken from.
+
+The program consists out of four components: A state object, a messaging layer,
+an IO layer and several independent procedures.
+
+| Component | purpose |
+| - | - |
+| IO layer | This will be the entry point for anything that is not the program itself. The most obvious example for this layer is a (Graphical) user interface. This layer provides a way of interacting with the program for the program to gather input data. This component can be made aware of the state object but cannot directly modify it. |
+| Messaging layer | This layer is the core of the program. It contains a sequence of procedure calls and handles communication between the state and the other components. This layer owns the state object and has full reading access to its contents but can only modify the state through procedures. This layer will also facilitate communication between the IO layer and procedures, or between procedures and procedures. |
+| Procedure | A procedure is only given the information required to perform a specific task, and will do so without side effects. A procedure must be fully independent from any kind of state or context, meaning that a procedure should finish a task with the required information without any prior conditions having to be met. A procedure is the only component capable of writing to the state object but it does not have read access to the state object, only through pointers to arrays which may or may not be part of the state object. |
+| State object | The state object is a snapshot of the accumulated successful results of all steps taken within the program from the first time it is run until any specific step in the sequence of possible actions taken by the program. The state object should only contain enough information to resume the program as normal, figuring out what steps have been taken before is not strictly necessary. |
+
 ### Data Structures
 
 For a game of Mastermind we want to keep track of two main datatypes. One is an
