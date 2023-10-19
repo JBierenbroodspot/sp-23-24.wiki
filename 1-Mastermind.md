@@ -144,7 +144,366 @@ an IO layer and several independent procedures.
 | Procedure | A procedure is only given the information required to perform a specific task, and will do so without side effects. A procedure must be fully independent from any kind of state or context, meaning that a procedure should finish a task with the required information without any prior conditions having to be met. A procedure is the only component capable of writing to the state object but it does not have read access to the state object, only through pointers to arrays which may or may not be part of the state object. |
 | State object | The state object is a snapshot of the accumulated successful results of all steps taken within the program from the first time it is run until any specific step in the sequence of possible actions taken by the program. The state object should only contain enough information to resume the program as normal, figuring out what steps have been taken before is not strictly necessary. |
 
-### Data Structures
+### Breaking Up the Game
+
+Now we have described the way we want to design the program we can start
+identifying what part of the game consists of which component and breaking it up
+into increasingly smaller steps. A physical game of Mastermind typically has
+these features (according to [Wikipedia](https://en.wikipedia.org/wiki/Mastermind_(board_game))):
+
+1. A decoding board with multiple rows of 4 large holes, next to which are 4
+   smaller holes. On one end of the decoding board are 4 more large holes with a
+   shield covering them.
+2. Six colors of code pegs which can be placed in the larger holes.
+3. Two colors of key pegs which can be placed in the smaller holes.
+4. Two players, a codebreaker and a code maker.
+
+#### IO Game Components
+
+The players would technically not be part of the game but if they were to
+interact with it then they would interact with the IO layer. Colors are also not
+inherently part of the game if properly abstracted. Sure the most common form of
+the game may or may not contain colored code and key pegs but the game would
+still function properly if those were to be replaced by numbers. The color of
+things can therefore be the up to the interpretation of whatever IO interface is
+being used, the game itself will plainly use numbers to represent different
+values in the code.
+
+#### State Object Game Components
+
+That leaves us with the game board and the values representing the code and key
+pegs. If two people were playing a game of mastermind and stopped in the middle
+of it, if the board is not touched then those two players, or any two persons
+that know the rules of the game, come back and continue the game exactly as they
+had left it. If we figure out what makes it possible for two random people to
+continue a half played game of Mastermind like normally, then we a solid idea
+what information the state object should contain.
+
+A half-played game of Mastermind would likely have the following parts:
+
+- A board with half of the rows filled with different code combinations.
+- Each code combination has feedback next to it.
+- A shielded secret code.
+
+If two random people were assigned to the game in that state then the following
+steps will likely be taken by the players:
+
+1. The roles get divided, the person assigned as code maker does not need to
+   anything more than the secret code and will not take further action until
+   feedback is required.
+2. The codebreaker will look at the board and can immediately see the amount of
+   guesses they still have left before they lose, the amount of empty rows could
+   be valuable information to store in a state object.
+3. The codebreaker will look at the previously played code and the feedback,
+   they can use this to figure out what to play next, the guesses made in
+   previous rounds together with corresponding feedback could also be valuable
+   information to store.
+
+This means that things like the shape of the board, the secret code, previously
+played codes and previous feedback are all worthwhile to store in a state
+object.
+
+#### The Steps
+
+With IO and state components identified we can start focusing on the game
+process. With prior experience playing the game we can think of the following
+steps too describe the game from start to finish:
+
+1. A secret code is chosen.
+2. A guess is made.
+3. Feedback is given (repeat 2 and 3 until codebreaker either wins or loses).
+4. Board is reset.
+
+We can look at each oth these steps and translate them into smaller steps.
+
+**1. A secret code is chosen:**
+
+| Step | Action |
+| - | - |
+| 1. | Codebreaker and code maker decided whether codes can contain duplicate colors. |
+| 2. | The codebreaker closes their eyes. |
+| 3. | Code maker choses a secret code in the shielded row. |
+| 4. | The code maker lets the codebreaker known the code has been chosen. |
+| 5. | The codebreaker opens their eyes again. |
+
+**2. A guess is made:**
+
+| Step | Action |
+| - | - |
+| 1. | The codebreaker checks if there are any previous guesses on the code. |
+| 1.1. | If there are, then the codebreaker uses previous results to decide their next action. |
+| 1.2. | If there are none, then the codebreaker makes a blind or educated guess. |
+| 2. | The codebreaker enters their code. |
+| 3. | The codebreaker lets the code maker know that they finished their guess. |
+
+**3. Feedback is given:**
+
+| Step | Action |
+| - | - |
+| 1. | The code maker compares each code entry to their secret code. |
+| 1.1. | The code maker adds a specific key pin for every color in the same position for both codes. |
+| 1.2. | The code maker adds another key pin for every remaining guessed color that is in the incorrect position. |
+| 2. | The code maker checks if the guessed code is the same as the secret code. |
+| 2.1. | If it is, then the codebreaker has won and the game ends. |
+| 2.2. | If it is not then continue to step 3. |
+| 3. | The code maker checks if there are no more available guesses for the codebreaker. |
+| 3.1. | If there are none, then the code maker has won and the game ends. |
+| 3.2. | If there are, then the game continues and the codebreaker makes another guess. |
+
+**4. Board is reset:**
+
+| Step | Action |
+| - | - |
+| 1. | Check if the game has ended. |
+| 1.1. | If it has, remove all code and key pins from the board. |
+| 1.2. | If it has not, do nothing and continue the game. |
+
+---
+
+It is immediately obvious that certain actions are repeated multiple times in
+the game. A code is being created by a player for every round that is played and
+with each code comes a feedback, as well as another code being created when the
+secret code is chosen. Two codes are being compared every time a feedback is
+created as well. We can extract the following three core procedures: create a
+code, create feedback and compare two codes.
+
+Since the code comes from some kind of user it is the role of the IO layer to
+acquire that information from the user but comparing codes and generating
+feedback does not require any input from outside and can be fully automated.
+Generating feedback and comparing codes are essentially the same thing, when
+codes are compared the result would be feedback on how well the codes match. The
+steps to perform this comparison are:
+
+**5. Compare codes:**
+
+| Step | Action |
+| - | - |
+| 1. | Take two codes of equal length. |
+| 2. | Compare the colors in the same positions of both codes. |
+| 2.1. | If a color in both codes match, add a key pin indicating correct color and correct position. Mark both code pins as responsible for a key pin. |
+| 2.2. | If not, repeat until all positions have been checked, otherwise continue to step 3. |
+| 3. | Compare each position of the secret code to each position in the guessed code. |
+| 3.1. | Check if the secret code position has been responsible for a key pin. |
+| 3.1.1. | If it is, then skip to the next secret code position. |
+| 3.1.2. | If it is not, then check if the guessed code pin has been responsible for a key pin. |
+| 3.1.2.1. | If it is then skip to the next guessed code pin. |
+| 3.1.2.2. | If it is not then check if the colors at both positions match. |
+| 3.1.2.2.1. | If they match, then add a correct color but incorrect position key pin and mark both pins as responsible for keypin. |
+| 3.1.2.2.2. | If they do not match skip to the next guessed code position. |
+| 4. | Return the discovered key pins. |
+
+---
+
+Because we are working with non-physical board we have far greater
+customizability than we would have with a physical copy of the game. We can
+choose to make the codes as long and as short as we want, we can choose any
+amount of guesses before the codebreaker loses and we can decide whether
+a code can contain duplicate colors. To make sure that choosing too large values
+will not break the game we have to set some hard limits. For example, we can
+arbitrarily set this limit for the length of codes to 10 but if the player
+chooses a game without duplicates then there must be at least 10 or more colors.
+This means that the number of colors has a lower bound as well. Below we will
+define some game variables and their upper- and lower bounds if applicable.
+
+| Setting | Upper limit | Lower limit | Default |
+| - | - | - | - |
+| Length of codes | 10 | 1 | 4 |
+| Number of colors | 99 | Length of codes | roof(1.5*length of codes) |
+| Number of guesses | 3 * length of codes | 1 | roof(2.5*length of codes) |
+
+The upper limit for the number of colors is mainly there to prevent the limit
+being set to the maximum value of an integer. These are hard limits and it will
+not be possible to edit these without changing the actual code of the program,
+and they exist to make programming the game a bit easier by narrowing down to a
+more manageable scope.
+
+With these variables defined we can think about what obtaining settings from a
+user would look like:
+
+| Step | Action |
+| - | - |
+| 1. | Tell the user about the upper and lower limit as well as the default value for the length of codes and ask for a value. |
+| 2. | Check if the given value is between or equal to the upper and lower bounds. |
+| 2.1. | If not, then go to step 1. |
+| 2.2. | If it is, then go to step 3. |
+| 3. | Ask the user whether they want to enable duplicates or not. |
+| 4. | Check if provided value is correct. |
+| 4.1. | If not, then go to step 3. |
+| 4.2. | If it is, then go to step 5. |
+| 5-8 | Ask and validate the number of colors and the amount of tries. |
+
+##### Summary
+
+We have described a couple of procedures which could be combined to start and
+play an entire game.
+
+| IO layer | Messaging layer | procedure |
+| - | - | - |
+| `get_settings()` | `setup()` | `verify_settings()`, `allocate_state_object()` |
+| `get_secret_code()` | `init_code()` | `verify_code()`, `store_code()` |
+| `get_guess()` | `init_code()` | `verify_code()`, `store_code()` |
+| `show_feedback()` | `init_feedback()` | `generate_feedback()`, `store_feedback()` |
+| `show_win_lose_condition()` | `init_end()` | `is_win_conditions()` |
+| | `teardown()` | `free_state_object()` |
+
+This table shows the three layers and an example of the functions used during
+each step.
+
+### Data Structures and Data Types
+
+Custom data types and structures will serve two important purposes: semantics
+and communication. Some types may be an alias to a native type just to make the
+intent of the used type clear.
+
+#### Code
+
+A code will be any number of sequential values representing colors. There are
+four constraints to these codes: The length of the sequence is between 0 and 10,
+and each value in the sequence is between 0 and 99. C has a builtin type called
+`size_t`, we will use this as the datatype for every variable indicating the
+number of elements in a sequence. The value of a code is very small, it would be
+wasteful to store these values in a 32-bit datatype. 8-bit values could be used
+instead, as they can store values between 0 and 255 (or -128 and 127). A library
+provides the following types: `uint8_t`, `uint_fast8_t` and `uint_least8_t`. The
+latter two exist for reasons that lie beyond the scope of this project. The
+first one, `uint8_t`, is an unsigned type with exactly 8 bits.
+
+```c
+#include <stdint.h>
+
+typedef uint8_t Code;
+
+Code var1 = 1;
+Code var2[2] = { 1, 99 };
+uint8_t var3[2] = { 1, 99 }; // Same type as `var2`.
+Code var4[2] = { 300, 1 }; // Wrong, value exceeds 8-bit boundaries.
+```
+
+#### Feedback
+
+Just like `Code`, the feedback can be represented as a small value, however,
+unlike `Code` it does matter what each value in the feedback represents. A way
+around this could be through using an `enum` type, which would look like this:
+
+```c
+typedef enum Feedback {
+   WRONG = 0,
+   ALMOST,
+   CORRECT
+} Feedback;
+
+Feedback var1 = WRONG;
+Feedback var2[2] = { CORRECT, ALMOST };
+```
+
+#### State Object
+
+The state object will contain the settings variables: The size of the codes, the
+number of colors, the number of allowed guesses and whether duplicates are
+allowed.
+
+```c
+#include <stdbool.h>
+
+int game_width;
+int game_length;
+int max_code_value;
+bool duplicates;
+```
+
+The codes and feedbacks can be defined accordingly:
+
+```c
+Code secret_code[game_width];
+Code guesses[game_length][game_width];
+Feedback feedback[game_length][game_width];
+```
+
+Because `structs` cannot contain multiple variable length arrays we will have to
+define the state object with pointers (`MM` is an abbreviation for Mastermind):
+
+```c
+typedef struct MMState {
+   int game_width;
+   int game_length;
+   int max_code_value;
+   bool duplicates;
+   Code *secret_code;
+   Code **guesses;
+   Feedback **feedbacks;
+} MMState;
+```
+
+#### Settings Struct
+
+This last type is not entirely necessary but it can improve semantics a bit if
+there's a separate struct that contains the settings:
+
+```c
+typedef struct MMSettings {
+   int game_width;
+   int game_length;
+   int max_code_value;
+   bool duplicates;
+} MMSettings;
+```
+
+We can alter `MMState` accordingly:
+
+```c
+typedef struct MMState {
+   MMSettings settings;
+   Code *secret_code;
+   Code **guesses;
+   Feedback **feedbacks;
+} MMState;
+```
+
+#### Status Code
+
+We can define an additional enum type that will be used by the messaging layer
+to communicate with the IO layer, similar to http status codes.
+
+```c
+typedef enum MMStatusCode {
+   STATUS_OK = 0,
+   CODE_INVALID,
+   ...
+} MMStatusCode;
+```
+
+### Procedures
+
+The procedures should be able to perform any specific task independent from its
+environment. This means that, rather than passing a pointer to the entire state
+object, all desired values are passed on separately.
+
+#### int_is_between()
+
+1. Obtain: `int min`, `int max` and `int value`.
+2. Check if `value` is larger than `min` and smaller than `max`.
+   1. If true, return `true`
+   2. If false, return `false`
+
+Function signature:
+
+```c
+bool int_is_between(int min, int max, int value);
+```
+
+#### allocate_heap()
+
+1. Obtain: `size_t size` and `int amount`.
+2. Call `calloc(size, amount)` and store the result as a `void *`.
+3. Check if the result is equal to `NULL`.
+   1. If true, print to `stderr` and exit program (Heap allocation failure).
+4. Return the `void *` result.
+
+Function signature:
+
+```c
+void *allocate_heap(size_t size, int amount);
+```
 
 For a game of Mastermind we want to keep track of two main datatypes. One is an
 array of elements representing a code and the other is an array of elements
@@ -383,6 +742,27 @@ typedef enum StatusCode {
 
 These codes can be added easily although it would not be advisable to remove or
 aloter codes once they have been used.
+
+##### The Functions
+
+There are going to be a couple of function calls which main purpose is to offer
+a corridor between the game and everything that is not the game. The most
+obvious among these are the input collecting functions for the secret code and
+guess, these gather input for the game to be able to continue. Also easy to
+guess are the functions that return the result of certain actions like the
+feedback on a guess and whether a win/lose condition has been met. The last two
+required functions are a bit more ambiguous on their purpose: the setup and
+teardown functions. These functions have no clear-cut purpose and are mainly
+required for this specific implementation of the game Mastermind.
+
+##### Function Signatures
+
+The function signatures is the main mode of communication between two possibly
+isolated systems and thus it is crucial that these are designed well. All
+functions will require a status code parameter, this will open up a lane of
+communication from the back-end to the front-end. The other direction of
+communication will be through the return statement of each function, which will
+be different depending on the use-case of the function.
 
 #### Main Phase
 
