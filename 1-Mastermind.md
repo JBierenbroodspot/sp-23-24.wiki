@@ -340,8 +340,8 @@ play an entire game.
 | IO layer | Messaging layer | procedure |
 | - | - | - |
 | `get_settings()` | `setup()` | `verify_settings()`, `allocate_state_object()` |
-| `get_secret_code()` | `init_code()` | `verify_code()`, `store_code()` |
-| `get_guess()` | `init_code()` | `verify_code()`, `store_code()` |
+| `get_secret_code()` | `init_code()` | `verify_code()`, `has_duplicates()`, `store_code()` |
+| `get_guess()` | `init_code()` | `verify_code()`, `has_duplicates()`, `store_code()` |
 | `show_feedback()` | `init_feedback()` | `generate_feedback()`, `store_feedback()` |
 | `show_win_lose_condition()` | `init_end()` | `is_win_conditions()` |
 | | `teardown()` | `free_state_object()` |
@@ -504,6 +504,23 @@ Function signature:
 ```c
 void *allocate_heap(size_t size, int amount);
 ```
+
+#### int_has_duplicates()
+
+1. Obtain: `size_t size`, `int arr[size]`.
+2. For each index `i` in range 0 to `size - 1`:
+2.1. For each index `j` in range `i + 1` to `size`:
+2.1.1. Check if array at index `i` equals array at index `j`:
+2.1.1.1. If true: return true.
+3. Return false.
+
+Function signature:
+
+```c
+bool int_has_duplicates(size_t size, int arr[size]);
+```
+
+#### 
 
 For a game of Mastermind we want to keep track of two main datatypes. One is an
 array of elements representing a code and the other is an array of elements
